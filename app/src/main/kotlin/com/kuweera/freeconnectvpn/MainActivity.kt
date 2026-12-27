@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -29,6 +30,8 @@ import com.kuweera.freeconnectvpn.feature.home.HomeScreen
 import com.kuweera.freeconnectvpn.feature.importer.ImportPanel
 import com.kuweera.freeconnectvpn.feature.servers.ServersScreen
 import com.kuweera.freeconnectvpn.feature.settings.SettingsScreen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private enum class Tab(val label: String, val icon: Int) {
     Home("Home", R.drawable.ic_home),
@@ -91,7 +94,12 @@ class MainActivity : ComponentActivity() {
                             modifier = modifier,
                         )
                         Tab.Tools -> Text("Tools are not built yet.", modifier)
-                        Tab.Settings -> SettingsScreen(modifier)
+                        Tab.Settings -> {
+                            val engine by produceState("Checking Xray engine...") {
+                                value = withContext(Dispatchers.IO) { XrayEngine.status() }
+                            }
+                            SettingsScreen(engine, modifier)
+                        }
                     }
                 }
             }

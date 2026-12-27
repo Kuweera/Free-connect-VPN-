@@ -9,8 +9,10 @@ android {
         applicationId = "com.kuweera.freeconnectvpn"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.3.0"
+        // Real phones only; leaves out emulator builds of the engine to save space.
+        ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
+        versionCode = 4
+        versionName = "0.4.0"
     }
     // A fixed key (from GitHub secrets) lets a new build install over the old one.
     val keystore = System.getenv("FC_KEYSTORE")
@@ -31,6 +33,8 @@ android {
     }
 }
 dependencies {
+    // Built in CI from XTLS/libXray; see .github/workflows/build.yml.
+    implementation(files("libs/libXray.aar"))
     implementation(project(":core:common"))
     implementation(project(":core:config"))
     implementation(project(":core:database"))

@@ -11,9 +11,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun SettingsScreen(modifier: Modifier = Modifier) {
+fun SettingsScreen(engineStatus: String, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Settings", style = MaterialTheme.typography.headlineMedium)
-        Text("Milestone 2 build. Saved links are encrypted on this phone. The network is used only for subscriptions you add and port tests you start. The app requests no network permission and collects no data.")
+        Text("Milestone 3 (step 1) build. Saved links are encrypted on this phone. The network is used only for subscriptions you add and port tests you start.")
+        Text(engineStatus)
     }
 }
