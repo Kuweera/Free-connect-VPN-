@@ -13,13 +13,13 @@ jobs:
       - name: Unpack starter zip
         if: github.event_name != 'pull_request'
         run: |
-          if [ -f freeconnect-m1.zip ]; then
-            unzip -o freeconnect-m1.zip
-            rm freeconnect-m1.zip
+          if [ -f update.zip ]; then
+            unzip -o update.zip
+            rm update.zip
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add -A
-            git commit -m "Milestone 1: Android foundation"
+            git commit -m "Apply update.zip"
             git push
           fi
       - uses: actions/setup-java@v6
@@ -30,7 +30,19 @@ jobs:
         with:
           gradle-version: '9.8.1'
           cache-provider: basic
+      - name: Restore signing key
+        env:
+          KEY: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEY" ]; then
+            echo "$KEY" | base64 -d > "$RUNNER_TEMP/debug.jks"
+            echo "FC_KEYSTORE=$RUNNER_TEMP/debug.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No signing secret; this APK will not install over earlier builds"
+          fi
       - run: gradle test :app:assembleDebug --stacktrace
+        env:
+          FC_KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
       - uses: actions/upload-artifact@v7
         with:
           name: freeconnect-debug-apk
