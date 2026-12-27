@@ -28,6 +28,7 @@ sealed interface ParseResult {
 
 object ShareLinkParser {
     private const val MAX_LENGTH = 16_384
+    private const val MAX_JSON_LENGTH = 200_000
     private val TRANSPORTS = setOf("tcp", "raw", "ws", "grpc", "httpupgrade", "xhttp", "kcp")
     private val UUID = Regex("[0-9a-fA-F]{8}-?([0-9a-fA-F]{4}-?){3}[0-9a-fA-F]{12}")
 
@@ -36,9 +37,11 @@ object ShareLinkParser {
     fun parse(input: String): ParseResult {
         val link = input.trim()
         return try {
-            check(link.length <= MAX_LENGTH, "Link is too long")
+            val isJson = link.startsWith("{")
+            check(link.length <= if (isJson) MAX_JSON_LENGTH else MAX_LENGTH, "Entry is too long")
             ParseResult.Success(
                 when {
+                    isJson -> xrayJson(link)
                     link.startsWith("vless://", ignoreCase = true) -> vless(link)
                     link.startsWith("vmess://", ignoreCase = true) -> vmess(link)
                     else -> throw Invalid("Only vless:// and vmess:// links are supported")
@@ -112,6 +115,45 @@ object ShareLinkParser {
         return build(
             Protocol.VMESS, text("ps"), text("add"), text("port"),
             text("net").ifEmpty { "tcp" }, security, warnings, link,
+        )
+    }
+
+    /** Reads only the first VLESS/VMess outbound. The JSON itself is stored unchanged. */
+    private fun xrayJson(text: String): ServerProfile {
+        val root = JSONObject(text)
+        val outbounds = root.optJSONArray("outbounds")
+        check(outbounds != null, "JSON has no outbounds")
+        val outbound = (0 until outbounds!!.length())
+            .mapNotNull { outbounds.optJSONObject(it) }
+            .firstOrNull { it.optString("protocol") in setOf("vless", "vmess") }
+        check(outbound != null, "JSON has no VLESS or VMess outbound")
+        val protocol = if (outbound!!.optString("protocol") == "vless") Protocol.VLESS else Protocol.VMESS
+
+        val settings = outbound.getJSONObject("settings")
+        val server = settings.optJSONArray("vnext")?.getJSONObject(0) ?: settings
+        val user = server.optJSONArray("users")?.getJSONObject(0) ?: server
+        checkId(user.optString("id"))
+
+        val stream = outbound.optJSONObject("streamSettings")
+        val transport = when (val network = stream?.optString("network").orEmpty()) {
+            "" -> "tcp"
+            "websocket" -> "ws"
+            "mkcp" -> "kcp"
+            "splithttp" -> "xhttp"
+            else -> network
+        }
+        val security = stream?.optString("security").orEmpty().ifEmpty { "none" }
+        check(security in setOf("none", "tls", "reality"), "Unsupported security type")
+        val warnings = buildList {
+            add("JSON: only the server entry is checked so far")
+            if (security == "none") add("No TLS on the transport")
+            if (stream?.optJSONObject("tlsSettings")?.optBoolean("allowInsecure") == true) {
+                add("Asks to skip certificate checks")
+            }
+        }
+        return build(
+            protocol, root.optString("remarks"), server.optString("address"), server.optString("port"),
+            transport, security, warnings, text,
         )
     }
 

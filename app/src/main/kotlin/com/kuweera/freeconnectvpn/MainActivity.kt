@@ -26,6 +26,7 @@ import com.kuweera.freeconnectvpn.core.common.ConnectionState
 import com.kuweera.freeconnectvpn.core.config.ParseResult
 import com.kuweera.freeconnectvpn.core.config.ShareLinkParser
 import com.kuweera.freeconnectvpn.feature.home.HomeScreen
+import com.kuweera.freeconnectvpn.feature.importer.ImportPanel
 import com.kuweera.freeconnectvpn.feature.servers.ServersScreen
 import com.kuweera.freeconnectvpn.feature.settings.SettingsScreen
 
@@ -79,7 +80,11 @@ class MainActivity : ComponentActivity() {
                         Tab.Servers -> ServersScreen(
                             list = servers.list,
                             message = servers.message,
-                            onImport = servers::importLinks,
+                            tests = servers.tests,
+                            importPanel = { ImportPanel(servers::importText, servers::importFile) },
+                            onTest = servers::test,
+                            onRefresh = servers::refresh,
+                            onRemoveSubscription = servers::removeSubscription,
                             onSelect = servers::select,
                             onRename = servers::rename,
                             onDelete = servers::delete,

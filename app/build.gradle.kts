@@ -9,8 +9,8 @@ android {
         applicationId = "com.kuweera.freeconnectvpn"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
     }
     // A fixed key (from GitHub secrets) lets a new build install over the old one.
     val keystore = System.getenv("FC_KEYSTORE")
@@ -34,6 +34,8 @@ dependencies {
     implementation(project(":core:common"))
     implementation(project(":core:config"))
     implementation(project(":core:database"))
+    implementation(project(":core:network"))
+    implementation(project(":feature:importer"))
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.0")
     implementation(project(":feature:home"))
     implementation(project(":feature:servers"))

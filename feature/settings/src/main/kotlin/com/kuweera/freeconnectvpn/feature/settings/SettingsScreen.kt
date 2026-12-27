@@ -14,6 +14,6 @@ import androidx.compose.ui.unit.dp
 fun SettingsScreen(modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Settings", style = MaterialTheme.typography.headlineMedium)
-        Text("Milestone 2 (part A) build. Saved links are encrypted on this phone. The app requests no network permission and collects no data.")
+        Text("Milestone 2 build. Saved links are encrypted on this phone. The network is used only for subscriptions you add and port tests you start. The app requests no network permission and collects no data.")
     }
 }

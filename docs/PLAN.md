@@ -22,7 +22,7 @@ the only source of connection state. Connected requires a passing health check t
 
 ## Versions
 AGP 9.5.3, Gradle 9.8.1, Kotlin 2.4.21, Compose BOM 2026.11.01, activity-compose 1.13.0,
-compileSdk 37.1, targetSdk 36, minSdk 26, JDK 17.
+zxing-android-embedded 4.3.0, compileSdk 37.1, targetSdk 36, minSdk 26, JDK 17.
 
 ## Xray integration research (before M3)
 - Candidate A: XTLS/libXray (MIT, official XTLS wrapper, accepts the TUN fd via `xray.tun.fd`). Preferred.

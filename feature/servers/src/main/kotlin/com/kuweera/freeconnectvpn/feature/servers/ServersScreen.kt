@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -27,37 +26,36 @@ import com.kuweera.freeconnectvpn.core.config.ParseResult
 import com.kuweera.freeconnectvpn.core.config.SavedServer
 import com.kuweera.freeconnectvpn.core.config.ServerList
 import com.kuweera.freeconnectvpn.core.config.ShareLinkParser
+import com.kuweera.freeconnectvpn.core.config.Subscription
 
 @Composable
 fun ServersScreen(
     list: ServerList,
     message: String?,
-    onImport: (String) -> Unit,
+    tests: Map<String, String>,
+    importPanel: @Composable () -> Unit,
+    onTest: (String) -> Unit,
+    onRefresh: (Subscription) -> Unit,
+    onRemoveSubscription: (String) -> Unit,
     onSelect: (String) -> Unit,
     onRename: (String, String) -> Unit,
     onDelete: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Not saveable on purpose: links hold credentials and must not enter saved instance state.
-    var input by remember { mutableStateOf("") }
     var renaming by remember { mutableStateOf<SavedServer?>(null) }
     var deleting by remember { mutableStateOf<SavedServer?>(null) }
 
     LazyColumn(modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { Text("Servers", style = MaterialTheme.typography.headlineMedium) }
-        item {
-            OutlinedTextField(
-                value = input,
-                onValueChange = { input = it },
-                label = { Text("Paste vless:// or vmess:// links") },
-                maxLines = 4,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        item {
-            Button(onClick = { onImport(input); input = "" }, enabled = input.isNotBlank()) { Text("Import") }
-        }
+        item { importPanel() }
         if (message != null) item { Text(message) }
+        items(list.subscriptions, key = { "sub-" + it.id }) { subscription ->
+            Text("Subscription: ${subscription.name}")
+            Row {
+                TextButton(onClick = { onRefresh(subscription) }) { Text("Refresh") }
+                TextButton(onClick = { onRemoveSubscription(subscription.id) }) { Text("Remove with its servers") }
+            }
+        }
         if (list.servers.isEmpty()) item { Text("No saved servers.") }
         items(list.servers, key = { it.id }) { server ->
             val profile = remember(server.link) {
@@ -77,9 +75,11 @@ fun ServersScreen(
                 },
             )
             Row {
+                TextButton(onClick = { onTest(server.id) }) { Text("Test port") }
                 TextButton(onClick = { renaming = server }) { Text("Rename") }
                 TextButton(onClick = { deleting = server }) { Text("Delete") }
             }
+            tests[server.id]?.let { Text(it) }
             HorizontalDivider()
         }
     }
