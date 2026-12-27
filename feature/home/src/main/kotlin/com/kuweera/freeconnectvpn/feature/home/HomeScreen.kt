@@ -18,7 +18,12 @@ import androidx.compose.ui.unit.dp
 import com.kuweera.freeconnectvpn.core.common.ConnectionState
 
 @Composable
-fun HomeScreen(state: ConnectionState, modifier: Modifier = Modifier) {
+fun HomeScreen(
+    state: ConnectionState,
+    serverName: String?,
+    protocol: String?,
+    modifier: Modifier = Modifier,
+) {
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -31,11 +36,17 @@ fun HomeScreen(state: ConnectionState, modifier: Modifier = Modifier) {
             Text("Connect")
         }
         HorizontalDivider()
-        listOf("Server", "Protocol", "Duration", "Upload speed", "Download speed", "Data used")
-            .forEach { name ->
+        listOf(
+            "Server" to (serverName ?: "None selected"),
+            "Protocol" to (protocol ?: "Not available"),
+            "Duration" to "Not available",
+            "Upload speed" to "Not available",
+            "Download speed" to "Not available",
+            "Data used" to "Not available",
+        ).forEach { (name, value) ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(name)
-                    Text("Not available")
+                    Text(value)
                 }
             }
     }

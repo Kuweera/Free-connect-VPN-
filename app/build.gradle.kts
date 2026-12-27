@@ -9,8 +9,20 @@ android {
         applicationId = "com.kuweera.freeconnectvpn"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
+    }
+    // A fixed key (from GitHub secrets) lets a new build install over the old one.
+    val keystore = System.getenv("FC_KEYSTORE")
+    if (!keystore.isNullOrBlank()) {
+        signingConfigs {
+            getByName("debug") {
+                storeFile = file(keystore)
+                storePassword = System.getenv("FC_KEYSTORE_PASSWORD")
+                keyAlias = "freeconnect"
+                keyPassword = System.getenv("FC_KEYSTORE_PASSWORD")
+            }
+        }
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -20,6 +32,9 @@ android {
 }
 dependencies {
     implementation(project(":core:common"))
+    implementation(project(":core:config"))
+    implementation(project(":core:database"))
+    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.0")
     implementation(project(":feature:home"))
     implementation(project(":feature:servers"))
     implementation(project(":feature:settings"))

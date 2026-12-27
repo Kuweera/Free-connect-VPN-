@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "FreeConnectVPN"
-include(":app", ":core:common", ":feature:home", ":feature:servers", ":feature:settings")
+include(":app", ":core:common", ":core:config", ":core:database", ":feature:home", ":feature:servers", ":feature:settings")

@@ -3,7 +3,8 @@
 ## Folder structure
     app/                 entry point, navigation, theme          (M1)
     core/common/         connection state, formatting            (M1)
-    core/database/       Room, encrypted secrets                 (M2)
+    core/config/         link parsing, server list rules         (M2)
+    core/database/       encrypted server file                   (M2)
     core/network/        subscriptions, reachability             (M2)
     feature/home/        status screen                           (M1)
     feature/servers/     server list                             (M1 empty, M2)
@@ -41,7 +42,6 @@ manual device tests for external IP, DNS leaks, UDP and network switching.
 - libXray only supports the latest Xray-core, so upgrades can break the API.
 - Tecno (HiOS) battery management may kill the VPN service.
 - 2 GB RAM limits memory use.
-- Debug APKs from CI are signed with a new key each run, so updating needs uninstall first.
-  Fix before M2 stores user data.
+- Debug signing key comes from the DEBUG_KEYSTORE_B64 secret; without it each build gets a new key.
 - Public community servers can observe or abuse user traffic.
 - Play Store has a dedicated VpnService policy if publishing there.

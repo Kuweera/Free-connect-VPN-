@@ -14,6 +14,7 @@ android {
 }
 dependencies {
     implementation(project(":core:common"))
+    implementation(project(":core:config"))
     implementation(platform("androidx.compose:compose-bom:2026.11.01"))
     implementation("androidx.compose.material3:material3")
 }

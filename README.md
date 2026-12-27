@@ -3,7 +3,7 @@
 Android VPN client built on Xray-core (primary) and WireGuard (secondary).
 
 ## Status
-Milestone 1 (foundation). **No VPN functionality yet. The app does not carry or protect traffic.**
+Milestone 2 part A: VLESS/VMess import and encrypted storage. **No VPN functionality yet. The app does not carry or protect traffic.**
 
 ## Build
 GitHub Actions runs `gradle test :app:assembleDebug` (Gradle 9.8.1, JDK 17) and publishes the debug APK as an artifact.

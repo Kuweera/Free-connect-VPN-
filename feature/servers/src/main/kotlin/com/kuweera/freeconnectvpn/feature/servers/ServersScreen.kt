@@ -1,19 +1,109 @@
 package com.kuweera.freeconnectvpn.feature.servers
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.kuweera.freeconnectvpn.core.config.ParseResult
+import com.kuweera.freeconnectvpn.core.config.SavedServer
+import com.kuweera.freeconnectvpn.core.config.ServerList
+import com.kuweera.freeconnectvpn.core.config.ShareLinkParser
 
 @Composable
-fun ServersScreen(modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Servers", style = MaterialTheme.typography.headlineMedium)
-        Text("No saved servers. Importing arrives in Milestone 2.")
+fun ServersScreen(
+    list: ServerList,
+    message: String?,
+    onImport: (String) -> Unit,
+    onSelect: (String) -> Unit,
+    onRename: (String, String) -> Unit,
+    onDelete: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // Not saveable on purpose: links hold credentials and must not enter saved instance state.
+    var input by remember { mutableStateOf("") }
+    var renaming by remember { mutableStateOf<SavedServer?>(null) }
+    var deleting by remember { mutableStateOf<SavedServer?>(null) }
+
+    LazyColumn(modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item { Text("Servers", style = MaterialTheme.typography.headlineMedium) }
+        item {
+            OutlinedTextField(
+                value = input,
+                onValueChange = { input = it },
+                label = { Text("Paste vless:// or vmess:// links") },
+                maxLines = 4,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        item {
+            Button(onClick = { onImport(input); input = "" }, enabled = input.isNotBlank()) { Text("Import") }
+        }
+        if (message != null) item { Text(message) }
+        if (list.servers.isEmpty()) item { Text("No saved servers.") }
+        items(list.servers, key = { it.id }) { server ->
+            val profile = remember(server.link) {
+                (ShareLinkParser.parse(server.link) as? ParseResult.Success)?.profile
+            }
+            ListItem(
+                leadingContent = {
+                    RadioButton(selected = server.id == list.selectedId, onClick = { onSelect(server.id) })
+                },
+                headlineContent = { Text(server.name) },
+                supportingContent = {
+                    Text(
+                        if (profile == null) "Cannot be read by this version"
+                        else (listOf("${profile.protocol.label}, ${profile.transport}, ${profile.security}",
+                            "${profile.host}:${profile.port}") + profile.warnings).joinToString("\n"),
+                    )
+                },
+            )
+            Row {
+                TextButton(onClick = { renaming = server }) { Text("Rename") }
+                TextButton(onClick = { deleting = server }) { Text("Delete") }
+            }
+            HorizontalDivider()
+        }
+    }
+
+    renaming?.let { server ->
+        var name by remember(server.id) { mutableStateOf(server.name) }
+        AlertDialog(
+            onDismissRequest = { renaming = null },
+            title = { Text("Rename server") },
+            text = { OutlinedTextField(name, { name = it }, singleLine = true) },
+            confirmButton = {
+                TextButton(onClick = { onRename(server.id, name); renaming = null }) { Text("Rename") }
+            },
+            dismissButton = { TextButton(onClick = { renaming = null }) { Text("Cancel") } },
+        )
+    }
+    deleting?.let { server ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("Delete ${server.name}?") },
+            confirmButton = {
+                TextButton(onClick = { onDelete(server.id); deleting = null }) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
+        )
     }
 }

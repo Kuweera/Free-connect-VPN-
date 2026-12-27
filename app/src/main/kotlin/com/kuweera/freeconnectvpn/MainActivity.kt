@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
@@ -22,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import com.kuweera.freeconnectvpn.core.common.ConnectionState
+import com.kuweera.freeconnectvpn.core.config.ParseResult
+import com.kuweera.freeconnectvpn.core.config.ShareLinkParser
 import com.kuweera.freeconnectvpn.feature.home.HomeScreen
 import com.kuweera.freeconnectvpn.feature.servers.ServersScreen
 import com.kuweera.freeconnectvpn.feature.settings.SettingsScreen
@@ -34,6 +37,8 @@ private enum class Tab(val label: String, val icon: Int) {
 }
 
 class MainActivity : ComponentActivity() {
+    private val servers: ServersViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -61,8 +66,25 @@ class MainActivity : ComponentActivity() {
                 ) { padding ->
                     val modifier = Modifier.padding(padding)
                     when (tab) {
-                        Tab.Home -> HomeScreen(ConnectionState.Disconnected, modifier)
-                        Tab.Servers -> ServersScreen(modifier)
+                        Tab.Home -> {
+                            val selected = servers.list.selected
+                            val parsed = selected?.let { ShareLinkParser.parse(it.link) } as? ParseResult.Success
+                            HomeScreen(
+                                ConnectionState.Disconnected,
+                                selected?.name,
+                                parsed?.profile?.protocol?.label,
+                                modifier,
+                            )
+                        }
+                        Tab.Servers -> ServersScreen(
+                            list = servers.list,
+                            message = servers.message,
+                            onImport = servers::importLinks,
+                            onSelect = servers::select,
+                            onRename = servers::rename,
+                            onDelete = servers::delete,
+                            modifier = modifier,
+                        )
                         Tab.Tools -> Text("Tools are not built yet.", modifier)
                         Tab.Settings -> SettingsScreen(modifier)
                     }
