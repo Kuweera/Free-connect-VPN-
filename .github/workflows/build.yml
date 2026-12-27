@@ -30,6 +30,46 @@ jobs:
         with:
           gradle-version: '9.8.1'
           cache-provider: basic
+      - name: Look for a built Xray engine
+        id: engine
+        uses: actions/cache/restore@v6
+        with:
+          path: app/libs/libXray.aar
+          key: libxray-v26.11.9-api26-1
+      - name: Get libXray source
+        if: steps.engine.outputs.cache-hit != 'true'
+        uses: actions/checkout@v7
+        with:
+          repository: XTLS/libXray
+          ref: v26.11.9
+          path: libxray
+      - name: Set up Go
+        if: steps.engine.outputs.cache-hit != 'true'
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: libxray/go.mod
+          cache: false
+      - name: Build Xray engine
+        if: steps.engine.outputs.cache-hit != 'true'
+        env:
+          LIBXRAY_ANDROID_API: '26'
+        run: |
+          cd libxray
+          python3 build/main.py android
+          aar=$(find . -maxdepth 2 -name '*.aar' | head -n 1)
+          test -n "$aar"
+          mkdir -p ../app/libs
+          cp "$aar" ../app/libs/libXray.aar
+          cd ..
+          rm -rf libxray
+      - name: Save Xray engine
+        if: steps.engine.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: app/libs/libXray.aar
+          key: libxray-v26.11.9-api26-1
+      - name: Show engine classes
+        run: unzip -p app/libs/libXray.aar classes.jar > /tmp/c.jar && unzip -l /tmp/c.jar | grep class
       - name: Restore signing key
         env:
           KEY: ${{ secrets.DEBUG_KEYSTORE_B64 }}
