@@ -1,6 +1,18 @@
 package com.kuweera.freeconnectvpn
 
 import android.os.Bundle
+import kotlinx.coroutines.delay
+import com.kuweera.freeconnectvpn.vpn.XrayEngine
+import com.kuweera.freeconnectvpn.vpn.VpnStatus
+import com.kuweera.freeconnectvpn.vpn.FreeVpnService
+import com.kuweera.freeconnectvpn.core.common.formatDuration
+import android.os.SystemClock
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.activity.result.contract.ActivityResultContracts
+import android.net.VpnService
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -43,6 +55,16 @@ private enum class Tab(val label: String, val icon: Int) {
 class MainActivity : ComponentActivity() {
     private val servers: ServersViewModel by viewModels()
 
+    private val vpnPermission =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == RESULT_OK) FreeVpnService.connect(this)
+        }
+
+    private fun connect() {
+        val consent = VpnService.prepare(this)
+        if (consent == null) FreeVpnService.connect(this) else vpnPermission.launch(consent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -71,13 +93,28 @@ class MainActivity : ComponentActivity() {
                     val modifier = Modifier.padding(padding)
                     when (tab) {
                         Tab.Home -> {
+                            val vpn by VpnStatus.snapshot.collectAsState()
+                            var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+                            LaunchedEffect(vpn.connectedAt) {
+                                while (vpn.connectedAt != null) {
+                                    now = SystemClock.elapsedRealtime()
+                                    delay(1_000)
+                                }
+                            }
                             val selected = servers.list.selected
                             val parsed = selected?.let { ShareLinkParser.parse(it.link) } as? ParseResult.Success
+                            val running = vpn.state == ConnectionState.Connecting ||
+                                vpn.state == ConnectionState.Connected
                             HomeScreen(
-                                ConnectionState.Disconnected,
-                                selected?.name,
-                                parsed?.profile?.protocol?.label,
-                                modifier,
+                                state = vpn.state,
+                                serverName = if (running) vpn.serverName else selected?.name,
+                                protocol = parsed?.profile?.protocol?.label,
+                                duration = vpn.connectedAt?.let {
+                                    formatDuration(((now - it) / 1000).coerceAtLeast(0))
+                                },
+                                onConnect = ::connect,
+                                onDisconnect = { FreeVpnService.disconnect(this@MainActivity) },
+                                modifier = modifier,
                             )
                         }
                         Tab.Servers -> ServersScreen(

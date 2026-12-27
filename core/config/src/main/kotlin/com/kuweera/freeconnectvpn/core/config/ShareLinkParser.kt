@@ -42,8 +42,9 @@ object ShareLinkParser {
             ParseResult.Success(
                 when {
                     isJson -> xrayJson(link)
-                    link.startsWith("vless://", ignoreCase = true) -> vless(link)
-                    link.startsWith("vmess://", ignoreCase = true) -> vmess(link)
+                    link.startsWith("vless://", ignoreCase = true) -> uri(link, Protocol.VLESS)
+                    link.startsWith("vmess://", ignoreCase = true) ->
+                        if ('@' in link.substringBefore('#')) uri(link, Protocol.VMESS) else vmess(link)
                     else -> throw Invalid("Only vless:// and vmess:// links are supported")
                 },
             )
@@ -59,14 +60,12 @@ object ShareLinkParser {
         if (!ok) throw Invalid(message)
     }
 
-    private fun vless(link: String): ServerProfile {
-        val body = link.substring("vless://".length)
+    private fun uri(link: String, protocol: Protocol): ServerProfile {
+        val body = link.substringAfter("://")
         val fragment = body.substringAfter('#', "")
         val noFragment = body.substringBefore('#')
         val authority = noFragment.substringBefore('?').removeSuffix("/")
-        val params = noFragment.substringAfter('?', "").split('&')
-            .filter { '=' in it }
-            .associate { it.substringBefore('=') to decode(it.substringAfter('=')) }
+        val params = queryParams(link)
 
         check('@' in authority, "Missing user ID")
         val id = decode(authority.substringBeforeLast('@'))
@@ -92,16 +91,28 @@ object ShareLinkParser {
             if (params["allowInsecure"] in setOf("1", "true")) add("Asks to skip certificate checks")
         }
         return build(
-            Protocol.VLESS, decode(fragment), host, portText,
+            protocol, decode(fragment), host, portText,
             params["type"]?.ifEmpty { null } ?: "tcp", security, warnings, link,
         )
     }
 
-    private fun vmess(link: String): ServerProfile {
+    internal fun queryParams(link: String): Map<String, String> = link.substringBefore('#')
+        .substringAfter('?', "").split('&')
+        .filter { '=' in it }
+        .associate { it.substringBefore('=') to decode(it.substringAfter('=')) }
+
+    internal fun uriUserId(link: String): String =
+        decode(link.substringAfter("://").substringBefore('#').substringBefore('?').substringBeforeLast('@'))
+
+    internal fun legacyVmessJson(link: String): JSONObject {
         val encoded = link.substring("vmess://".length).trim()
             .replace('-', '+').replace('_', '/').trimEnd('=')
         val padded = encoded + "=".repeat((4 - encoded.length % 4) % 4)
-        val json = JSONObject(String(Base64.getDecoder().decode(padded), Charsets.UTF_8))
+        return JSONObject(String(Base64.getDecoder().decode(padded), Charsets.UTF_8))
+    }
+
+    private fun vmess(link: String): ServerProfile {
+        val json = legacyVmessJson(link)
         fun text(key: String) = if (json.isNull(key)) "" else json.opt(key).toString()
 
         checkId(text("id"))
@@ -145,7 +156,7 @@ object ShareLinkParser {
         val security = stream?.optString("security").orEmpty().ifEmpty { "none" }
         check(security in setOf("none", "tls", "reality"), "Unsupported security type")
         val warnings = buildList {
-            add("JSON: only the server entry is checked so far")
+            add("JSON: only the server entry is used; its DNS and routing rules are ignored")
             if (security == "none") add("No TLS on the transport")
             if (stream?.optJSONObject("tlsSettings")?.optBoolean("allowInsecure") == true) {
                 add("Asks to skip certificate checks")

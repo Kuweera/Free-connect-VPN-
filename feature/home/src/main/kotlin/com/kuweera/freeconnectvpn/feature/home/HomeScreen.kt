@@ -22,6 +22,9 @@ fun HomeScreen(
     state: ConnectionState,
     serverName: String?,
     protocol: String?,
+    duration: String?,
+    onConnect: () -> Unit,
+    onDisconnect: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -30,16 +33,24 @@ fun HomeScreen(
     ) {
         Text("FreeConnect VPN", style = MaterialTheme.typography.titleMedium)
         Text(state.label(), style = MaterialTheme.typography.displaySmall)
-        Text("This build has no VPN engine yet. Your traffic is not protected.")
-        // Stays disabled until a real engine exists (Milestone 3).
-        Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) {
-            Text("Connect")
+        Text(
+            if (state == ConnectionState.Connected) "A test request passed through your server."
+            else "Your traffic is not confirmed to be protected.",
+        )
+        val active = state == ConnectionState.Connecting || state == ConnectionState.Connected ||
+            state == ConnectionState.Reconnecting
+        Button(
+            onClick = if (active) onDisconnect else onConnect,
+            enabled = active || serverName != null,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(if (active) "Disconnect" else "Connect")
         }
         HorizontalDivider()
         listOf(
             "Server" to (serverName ?: "None selected"),
             "Protocol" to (protocol ?: "Not available"),
-            "Duration" to "Not available",
+            "Duration" to (duration ?: "Not available"),
             "Upload speed" to "Not available",
             "Download speed" to "Not available",
             "Data used" to "Not available",
