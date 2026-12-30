@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 fun SettingsScreen(engineStatus: String, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Settings", style = MaterialTheme.typography.headlineMedium)
-        Text("Milestone 3 build. Saved links are encrypted on this phone. Connecting sends a test request to cp.cloudflare.com and uses 1.1.1.1 for DNS.")
+        Text("Milestone 3 build (Xray-core 26.11.9). Saved links are encrypted on this phone. Connecting sends a test request to cp.cloudflare.com and uses 1.1.1.1 for DNS.")
         Text(engineStatus)
     }
 }

@@ -10,10 +10,10 @@ class XrayConfigTest {
     private val id = "11111111-2222-3333-4444-555555555555"
 
     private fun outbound(link: String) =
-        JSONObject(XrayConfig.build(link, 7)).getJSONArray("outbounds").getJSONObject(0)
+        JSONObject(XrayConfig.build(link, 7).json).getJSONArray("outbounds").getJSONObject(0)
 
     @Test fun passesTunDescriptor() {
-        val config = JSONObject(XrayConfig.build("vless://$id@example.com:443?security=tls", 42))
+        val config = JSONObject(XrayConfig.build("vless://$id@example.com:443?security=tls", 42).json)
         assertEquals("42", config.getJSONObject("env").getString("xray.tun.fd"))
     }
 

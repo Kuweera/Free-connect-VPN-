@@ -6,3 +6,5 @@ dependencies {
     testImplementation("org.json:json:20240303")
     testImplementation("junit:junit:4.13.2")
 }
+// Sample configs written by the tests are checked by the real Xray binary in CI.
+tasks.test { outputs.dir(layout.buildDirectory.dir("xray-samples")) }

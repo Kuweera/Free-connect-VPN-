@@ -27,6 +27,7 @@ import com.kuweera.freeconnectvpn.core.config.SavedServer
 import com.kuweera.freeconnectvpn.core.config.ServerList
 import com.kuweera.freeconnectvpn.core.config.ShareLinkParser
 import com.kuweera.freeconnectvpn.core.config.Subscription
+import com.kuweera.freeconnectvpn.core.config.XrayConfig
 
 @Composable
 fun ServersScreen(
@@ -61,6 +62,13 @@ fun ServersScreen(
             val profile = remember(server.link) {
                 (ShareLinkParser.parse(server.link) as? ParseResult.Success)?.profile
             }
+            // What connecting would do: notes and UDP support, or why it would be refused.
+            val details = remember(server.link) {
+                runCatching { XrayConfig.build(server.link, 0) }.fold(
+                    { it.notes + it.udp },
+                    { listOf("Will not connect: ${(it as? IllegalArgumentException)?.message ?: "config error"}") },
+                )
+            }
             ListItem(
                 leadingContent = {
                     RadioButton(selected = server.id == list.selectedId, onClick = { onSelect(server.id) })
@@ -70,7 +78,7 @@ fun ServersScreen(
                     Text(
                         if (profile == null) "Cannot be read by this version"
                         else (listOf("${profile.protocol.label}, ${profile.transport}, ${profile.security}",
-                            "${profile.host}:${profile.port}") + profile.warnings).joinToString("\n"),
+                            "${profile.host}:${profile.port}") + profile.warnings + details).joinToString("\n"),
                     )
                 },
             )

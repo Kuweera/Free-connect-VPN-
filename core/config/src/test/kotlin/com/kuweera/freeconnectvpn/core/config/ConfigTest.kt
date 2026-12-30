@@ -39,7 +39,7 @@ class ConfigTest {
 
     @Test fun rejectsBadLinks() {
         rejected("")
-        rejected("trojan://x@example.com:443")
+        rejected("ss://x@example.com:443")
         rejected("vless://example.com:443")
         rejected("vless://$id@example.com:70000")
         rejected("vless://$id@example.com")

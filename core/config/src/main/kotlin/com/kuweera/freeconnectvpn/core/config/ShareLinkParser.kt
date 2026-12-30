@@ -4,7 +4,7 @@ import java.net.URLDecoder
 import java.util.Base64
 import org.json.JSONObject
 
-enum class Protocol(val label: String) { VLESS("VLESS"), VMESS("VMess") }
+enum class Protocol(val label: String) { VLESS("VLESS"), VMESS("VMess"), TROJAN("Trojan") }
 
 /** A validated view of a share link. [link] is kept unchanged and is what gets stored. */
 data class ServerProfile(
@@ -32,6 +32,10 @@ object ShareLinkParser {
     private val TRANSPORTS = setOf("tcp", "raw", "ws", "grpc", "httpupgrade", "xhttp", "kcp")
     private val UUID = Regex("[0-9a-fA-F]{8}-?([0-9a-fA-F]{4}-?){3}[0-9a-fA-F]{12}")
 
+    private const val INSECURE_WARNING = "Relies on allowInsecure, which is not allowed"
+
+    internal fun asksInsecure(value: String?) = value?.lowercase() in setOf("1", "true")
+
     private class Invalid(message: String) : Exception(message)
 
     fun parse(input: String): ParseResult {
@@ -45,7 +49,8 @@ object ShareLinkParser {
                     link.startsWith("vless://", ignoreCase = true) -> uri(link, Protocol.VLESS)
                     link.startsWith("vmess://", ignoreCase = true) ->
                         if ('@' in link.substringBefore('#')) uri(link, Protocol.VMESS) else vmess(link)
-                    else -> throw Invalid("Only vless:// and vmess:// links are supported")
+                    link.startsWith("trojan://", ignoreCase = true) -> uri(link, Protocol.TROJAN)
+                    else -> throw Invalid("Only vless://, vmess:// and trojan:// links are supported")
                 },
             )
         } catch (e: Invalid) {
@@ -69,7 +74,7 @@ object ShareLinkParser {
 
         check('@' in authority, "Missing user ID")
         val id = decode(authority.substringBeforeLast('@'))
-        checkId(id)
+        if (protocol == Protocol.TROJAN) check(id.isNotEmpty(), "Password is missing") else checkId(id)
         val hostPort = authority.substringAfterLast('@')
         val host: String
         val portText: String
@@ -83,12 +88,15 @@ object ShareLinkParser {
             portText = hostPort.substringAfter(':')
         }
 
-        val security = params["security"]?.ifEmpty { null } ?: "none"
+        // Trojan links leave "security" out when they mean TLS.
+        val security = params["security"]?.ifEmpty { null }
+            ?: if (protocol == Protocol.TROJAN) "tls" else "none"
         check(security in setOf("none", "tls", "reality"), "Unsupported security type")
+        if (protocol == Protocol.TROJAN) check(security != "none", "Trojan without TLS is not supported")
         if (security == "reality") check(!params["pbk"].isNullOrEmpty(), "REALITY link has no public key")
         val warnings = buildList {
             if (security == "none") add("No TLS: traffic to this server may be readable")
-            if (params["allowInsecure"] in setOf("1", "true")) add("Asks to skip certificate checks")
+            if (asksInsecure(params["allowInsecure"]) || asksInsecure(params["insecure"])) add(INSECURE_WARNING)
         }
         return build(
             protocol, decode(fragment), host, portText,
@@ -121,6 +129,7 @@ object ShareLinkParser {
         val security = if (tls == "tls") "tls" else "none"
         val warnings = buildList {
             if (security == "none") add("No TLS on the transport")
+            if (asksInsecure(text("allowInsecure")) || asksInsecure(text("insecure"))) add(INSECURE_WARNING)
             if (text("aid") !in setOf("", "0")) add("Uses legacy alterId, which current Xray may not accept")
         }
         return build(
@@ -136,14 +145,18 @@ object ShareLinkParser {
         check(outbounds != null, "JSON has no outbounds")
         val outbound = (0 until outbounds!!.length())
             .mapNotNull { outbounds.optJSONObject(it) }
-            .firstOrNull { it.optString("protocol") in setOf("vless", "vmess") }
-        check(outbound != null, "JSON has no VLESS or VMess outbound")
-        val protocol = if (outbound!!.optString("protocol") == "vless") Protocol.VLESS else Protocol.VMESS
+            .firstOrNull { it.optString("protocol") in setOf("vless", "vmess", "trojan") }
+        check(outbound != null, "JSON has no VLESS, VMess or Trojan outbound")
+        val protocol = Protocol.valueOf(outbound!!.optString("protocol").uppercase())
 
         val settings = outbound.getJSONObject("settings")
-        val server = settings.optJSONArray("vnext")?.getJSONObject(0) ?: settings
-        val user = server.optJSONArray("users")?.getJSONObject(0) ?: server
-        checkId(user.optString("id"))
+        val list = if (protocol == Protocol.TROJAN) "servers" else "vnext"
+        val server = settings.optJSONArray(list)?.getJSONObject(0) ?: settings
+        if (protocol == Protocol.TROJAN) {
+            check(server.optString("password").isNotEmpty(), "Password is missing")
+        } else {
+            checkId((server.optJSONArray("users")?.getJSONObject(0) ?: server).optString("id"))
+        }
 
         val stream = outbound.optJSONObject("streamSettings")
         val transport = when (val network = stream?.optString("network").orEmpty()) {
@@ -156,11 +169,8 @@ object ShareLinkParser {
         val security = stream?.optString("security").orEmpty().ifEmpty { "none" }
         check(security in setOf("none", "tls", "reality"), "Unsupported security type")
         val warnings = buildList {
-            add("JSON: only the server entry is used; its DNS and routing rules are ignored")
             if (security == "none") add("No TLS on the transport")
-            if (stream?.optJSONObject("tlsSettings")?.optBoolean("allowInsecure") == true) {
-                add("Asks to skip certificate checks")
-            }
+            if (stream?.optJSONObject("tlsSettings")?.optBoolean("allowInsecure") == true) add(INSECURE_WARNING)
         }
         return build(
             protocol, root.optString("remarks"), server.optString("address"), server.optString("port"),

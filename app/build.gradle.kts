@@ -11,8 +11,8 @@ android {
         targetSdk = 36
         // Real phones only; leaves out emulator builds of the engine to save space.
         ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
-        versionCode = 5
-        versionName = "0.5.0"
+        versionCode = 6
+        versionName = "0.6.0"
     }
     // A fixed key (from GitHub secrets) lets a new build install over the old one.
     val keystore = System.getenv("FC_KEYSTORE")

@@ -75,7 +75,7 @@ class FreeVpnService : VpnService() {
                 .addDnsServer("1.1.1.1")
                 .establish() ?: return fail(current, "VPN permission is missing")
             tunnel = pfd
-            XrayEngine.start(this, XrayConfig.build(server.link, pfd.fd))
+            XrayEngine.start(this, XrayConfig.build(server.link, pfd.fd).json)
             thread { healthCheck(current) }
         } catch (e: Throwable) {
             fail(current, safeMessage(e, userId))
@@ -168,7 +168,7 @@ class FreeVpnService : VpnService() {
         private const val ACTION_CONNECT = "com.kuweera.freeconnectvpn.CONNECT"
         private const val ACTION_DISCONNECT = "com.kuweera.freeconnectvpn.DISCONNECT"
         private const val CHANNEL = "vpn"
-        private const val CHECK_URL = "https://cp.cloudflare.com/generate_204"
+        private val CHECK_URL = "https://${XrayConfig.CHECK_HOST}/generate_204"
 
         fun connect(context: Context) {
             context.startForegroundService(
