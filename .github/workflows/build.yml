@@ -83,6 +83,16 @@ jobs:
       - run: gradle test :app:assembleDebug --stacktrace
         env:
           FC_KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
+      - name: Check generated configs with Xray v26.11.9
+        run: |
+          curl -fsSL -o /tmp/xray.zip https://github.com/XTLS/Xray-core/releases/download/v26.11.9/Xray-linux-64.zip
+          unzip -q -o /tmp/xray.zip -d /tmp/xray
+          failed=0
+          for f in core/config/build/xray-samples/*.json; do
+            echo "== $(basename "$f")"
+            /tmp/xray/xray run -test -c "$f" || failed=1
+          done
+          exit $failed
       - uses: actions/upload-artifact@v7
         with:
           name: freeconnect-debug-apk
